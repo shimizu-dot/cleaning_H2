@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: cleaning
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /login
+    autoDeploy: true

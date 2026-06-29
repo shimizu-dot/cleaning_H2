@@ -1,0 +1,745 @@
+<!doctype html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org" th:attr="lang=${languageCode}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>お掃除管理システム</title>
+    <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body th:attr="data-theme=${themeMode}, data-lang=${languageCode}, data-contractor-id=${contractorId}, data-theme-save-url=@{/portal/{cid}/preferences/theme(cid=${contractorId})}, data-language-save-url=@{/portal/{cid}/preferences/language(cid=${contractorId})}">
+<div class="page-shell">
+
+    <!-- ─ Sidebar ─────────────────────────────── -->
+    <aside class="sidebar">
+
+        <div class="brand">
+            <span class="brand-mark">SC</span>
+            <div>
+                <p class="brand-kicker" data-i18n="brand_kicker">Cleaning Control</p>
+                <h1 th:text="${siteName}">本社 A サイト</h1>
+            </div>
+        </div>
+
+        <details class="hamburger-menu">
+            <summary aria-label="メニューを開く">☰</summary>
+            <nav class="sidebar-nav" aria-label="セクション">
+                <button class="nav-item" type="button" data-tab="dashboard">
+                    <span class="nav-icon">◉</span>
+                    <span data-i18n="nav_dashboard">ダッシュボード</span>
+                </button>
+                <button class="nav-item" type="button" data-tab="tasks">
+                    <span class="nav-icon">☑</span>
+                    <span data-i18n="nav_tasks">当番・計画</span>
+                </button>
+                <button class="nav-item" type="button" data-tab="results">
+                    <span class="nav-icon">◎</span>
+                    <span data-i18n="nav_results">実施記録</span>
+                </button>
+                <button class="nav-item" type="button" data-tab="register">
+                    <span class="nav-icon">＋</span>
+                    <span data-i18n="nav_register">新規登録</span>
+                </button>
+            </nav>
+        </details>
+
+        <div class="sidebar-panel">
+            <p class="panel-label" data-i18n="site_list_label">対象サイト</p>
+            <div class="site-list">
+                <a class="site-chip"
+                   th:each="site : ${sites}"
+                   th:classappend="${site.active} ? ' active' : ''"
+                   th:href="@{/portal/{cid}/site/{sid}(cid=${site.contractorId},sid=${site.id})}">
+                    <strong th:text="${site.name}">本社 A サイト</strong>
+                </a>
+            </div>
+        </div>
+
+        <div class="sidebar-footer">
+            <button class="theme-toggle" type="button"
+                    data-theme-toggle aria-pressed="false"
+                    aria-label="ダークモード切り替え">
+                <span class="theme-icon">☾</span>
+            </button>
+            <button class="theme-toggle" type="button"
+                    data-locale-toggle aria-pressed="false"
+                    data-i18n="locale_button">EN</button>
+            <form class="logout-form" th:action="@{/logout}" method="post">
+                <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <button class="logout-button" type="submit" data-i18n="logout_button">ログアウト</button>
+            </form>
+        </div>
+
+    </aside>
+
+    <!-- ─ Main ────────────────────────────────── -->
+    <main class="content">
+        <p class="eyebrow" data-i18n="eyebrow">Prototype Dashboard</p>
+
+        <div th:if="${message}" class="reg-info" th:text="${message}"></div>
+        <div th:if="${error}" class="reg-error" th:text="${error}"></div>
+
+        <!-- ── ダッシュボード ── -->
+        <div id="tab-dashboard" data-tab-panel="dashboard">
+
+            <section class="hero-banner">
+                <div class="hero-progress">
+                    <span class="hero-label" data-i18n="today_progress">今日の進捗</span>
+                    <strong class="hero-value" th:text="${progressLabel}">1 件未実施</strong>
+                    <p class="hero-note" th:text="${progressNote}">未実施: 共有会議室</p>
+                </div>
+                <div class="hero-overview">
+                    <article class="overview-card">
+                        <span data-i18n="overview_plan">清掃計画</span>
+                        <strong th:text="${summaryPlan}">平日定期清掃 / 26/06/15</strong>
+                    </article>
+                    <article class="overview-card">
+                        <span data-i18n="overview_task">当番</span>
+                        <strong th:text="${summaryTask}">受付まわり / 佐藤 / 完了</strong>
+                    </article>
+                    <article class="overview-card">
+                        <span data-i18n="overview_status">実施状況</span>
+                        <strong th:text="${summaryResult}">共有会議室 / 未実施</strong>
+                    </article>
+                </div>
+            </section>
+
+            <section class="stats-grid">
+                <article class="stat-card" th:each="stat : ${stats}">
+                    <span th:text="${stat.label}">清掃項目</span>
+                    <strong th:text="${stat.value}">12件</strong>
+                    <p th:text="${stat.note}">受付・会議室など</p>
+                </article>
+            </section>
+
+            <!-- ── 今日の作業 ── -->
+            <section class="panel today-panel">
+                <div class="panel-head">
+                    <div>
+                        <p class="panel-label" data-i18n="today_work">今日の作業</p>
+                        <h3 th:text="${progressLabel}">0 / 3 件完了</h3>
+                    </div>
+                    <span class="badge"
+                          th:classappend="${todayTasks.isEmpty()} ? '' : (${todayAllDone} ? ' success' : ' warning')"
+                          th:text="${todayTasks.isEmpty()} ? '予定なし' : (${todayDoneCount} + ' / ' + ${todayTasks.size()})">0 / 3</span>
+                </div>
+                <div th:if="${todayTasks.isEmpty()}" class="today-empty" th:text="${progressNote}">今日は予定された清掃項目がありません</div>
+                <div class="table-wrap" th:unless="${todayTasks.isEmpty()}">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th data-i18n="table_item">項目名</th>
+                                <th data-i18n="item_cycle_label">頻度</th>
+                                <th data-i18n="table_assignee">担当者</th>
+                                <th data-i18n="table_status">状態</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="t : ${todayTasks}" th:classappend="${t.done()} ? ' today-done-row'">
+                                <td th:text="${t.itemName()}">受付まわり</td>
+                                <td><span class="freq-badge" th:attr="data-freq=${t.cycle()}" th:text="${t.cycle()}">毎週</span></td>
+                                <td th:text="${t.assigneeName()}">佐藤</td>
+                                <td>
+                                    <span class="today-status"
+                                          th:classappend="${t.done()} ? ' done'"
+                                          th:attr="data-i18n=${t.done() ? 'status_done' : 'status_pending'}"
+                                          th:text="${t.done() ? '完了' : '未実施'}">未実施</span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="panel-row">
+                <article class="panel">
+                    <div class="panel-head">
+                        <div>
+                            <p class="panel-label" data-i18n="plan_label">清掃計画</p>
+                            <h3 data-i18n="plan_title">計画の作成と結果表を中心に運用</h3>
+                        </div>
+                        <span class="badge success" data-i18n="published">PUBLISHED</span>
+                    </div>
+                    <div class="plan-list">
+                        <div class="plan-card" th:each="plan : ${plans}">
+                            <div class="plan-top">
+                                <strong th:text="${plan.name}">平日定期清掃</strong>
+                                <span class="badge" th:text="${plan.status}">PUBLISHED</span>
+                            </div>
+                            <p><span th:text="${plan.periodType}">WEEKLY</span> / 開始 <span th:text="${#temporals.format(plan.startDate,'yy/MM/dd')}">26/06/15</span></p>
+                            <span th:text="${plan.note}">朝の床、共用部、ゴミ回収を中心に運用</span>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="panel" th:with="members=${memberOptions}">
+                    <p class="panel-label" data-i18n="member_label">メンバー登録</p>
+                    <div class="member-stat">
+                        <strong><span th:text="${members.size()}">4</span>名</strong>
+                    </div>
+                    <ul class="member-name-list">
+                        <li th:if="${members.isEmpty()}" data-i18n="member_none">まだ登録されていません</li>
+                        <li th:each="m : ${members}" th:text="${m.label}">佐藤</li>
+                    </ul>
+                    <ul class="checklist">
+                        <li data-i18n="check_report">実施報告</li>
+                        <li data-i18n="check_export">結果表出力</li>
+                    </ul>
+                </article>
+            </section>
+
+        </div>
+
+        <!-- ── 当番・計画 ── -->
+        <div id="tab-tasks" data-tab-panel="tasks" hidden>
+            <section class="panel">
+                <div class="panel-head">
+                    <div>
+                        <p class="panel-label" data-i18n="assignment_label">当番割り当て</p>
+                        <h3 data-i18n="assignment_title">AUTO で一括、MANUAL で個別変更</h3>
+                    </div>
+                    <form th:action="@{/portal/{cid}/site/{sid}/items/auto-assign(cid=${contractorId},sid=${siteId})}" method="post">
+                        <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                        <button class="tiny-action-button" type="submit" data-i18n="auto_assign_button">AUTO 割当</button>
+                    </form>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th data-i18n="table_item">項目名</th>
+                                <th data-i18n="item_cycle_label">頻度</th>
+                                <th data-i18n="table_assignee">担当者</th>
+                                <th data-i18n="table_method">割当方法</th>
+                                <th data-i18n="table_status">実施記録</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:if="${itemRows.isEmpty()}">
+                                <td colspan="5" style="text-align:center;color:var(--muted)">清掃項目がありません</td>
+                            </tr>
+                            <tr th:each="item : ${itemRows}">
+                                <td th:text="${item.name}">受付まわり</td>
+                                <td><span class="freq-badge" th:attr="data-freq=${item.cycle}" th:text="${item.cycle}">毎週</span></td>
+                                <td>
+                                    <form class="assign-form"
+                                          th:action="@{/portal/{cid}/site/{sid}/items/{iid}/assign(cid=${contractorId},sid=${siteId},iid=${item.id})}"
+                                          method="post">
+                                        <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                        <select name="assigneeMemberId" th:disabled="${memberRows.isEmpty()}">
+                                            <option value="" th:if="${memberRows.isEmpty()}" data-i18n="member_unregistered">メンバー未登録</option>
+                                            <option value="" th:unless="${memberRows.isEmpty()}" th:selected="${item.assigneeMemberId == null}" data-i18n="unset">未設定</option>
+                                            <option th:each="m : ${memberRows}" th:value="${m.id}" th:text="${m.name}"
+                                                    th:selected="${item.assigneeMemberId != null and item.assigneeMemberId == m.id}">佐藤</option>
+                                        </select>
+                                        <button class="tiny-action-button" type="submit" th:unless="${memberRows.isEmpty()}" data-i18n="change_button">変更</button>
+                                    </form>
+                                </td>
+                                <td th:text="${item.assignmentMethod}"
+                                    th:attr="data-i18n=${item.assignmentMethod == 'AUTO' ? 'assignment_auto' : 'assignment_manual'}">MANUAL</td>
+                                <td>
+                                    <form class="complete-form"
+                                          th:action="@{/portal/{cid}/site/{sid}/items/{iid}/complete(cid=${contractorId},sid=${siteId},iid=${item.id})}"
+                                          method="post">
+                                        <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                        <input type="hidden" name="itemName" th:value="${item.name}">
+                                        <input type="hidden" name="assigneeName" th:value="${item.assigneeName}">
+                                        <input type="text" name="note" placeholder="メモ（任意）" class="complete-note-input" data-i18n-placeholder="placeholder_note">
+                                        <button type="submit" class="complete-btn" data-i18n="complete_button">完了</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+
+        <!-- ── 実施記録 ── -->
+        <div id="tab-results" data-tab-panel="results" hidden>
+            <div class="bottom-grid">
+                <article class="panel">
+                    <div class="panel-head">
+                        <div>
+                            <p class="panel-label" data-i18n="result_label">実施状況</p>
+                            <h3 data-i18n="result_title">完了・未完了をすぐ見分ける</h3>
+                        </div>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th data-i18n="table_date">実施日</th>
+                                    <th data-i18n="table_item">項目名</th>
+                                    <th data-i18n="table_assignee">担当者</th>
+                                    <th data-i18n="table_comment">メモ</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:if="${results.isEmpty()}">
+                                    <td colspan="4" style="text-align:center;color:var(--muted)">まだ実施記録がありません</td>
+                                </tr>
+                                <tr th:each="row : ${results}">
+                                    <td th:text="${#temporals.format(row.completedDate,'yyyy/MM/dd')}">2026/06/16</td>
+                                    <td th:text="${row.itemName}">受付まわり</td>
+                                    <td th:text="${row.assignee}">佐藤</td>
+                                    <td th:text="${row.note}">—</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </article>
+
+                <article class="panel">
+                    <div class="panel-head">
+                        <div>
+                            <p class="panel-label" data-i18n="timeline_label">操作ログ</p>
+                            <h3 data-i18n="timeline_title">誰がいつ動いたかを追える</h3>
+                        </div>
+                    </div>
+                    <div class="timeline">
+                        <div class="timeline-row" th:each="item : ${timeline}">
+                            <span class="timeline-time" th:text="${item.time}">08:00</span>
+                            <div>
+                                <strong th:text="${item.action}">当番を自動割り当て</strong>
+                                <p><span th:text="${item.siteName}">本社 A サイト</span> / <span th:text="${item.actor}">システム</span></p>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        </div>
+
+        <!-- ── 新規登録 ── -->
+        <div id="tab-register" data-tab-panel="register" hidden
+             th:with="members=${memberOptions},
+                      memberRows=${memberRows},
+                      itemRows=${itemRows},
+                      planRows=${planRows},
+                      siteRows=${siteRows}">
+            <div class="register-tabs" data-register-tabs>
+                <div class="register-tabbar" role="tablist" aria-label="新規登録メニュー">
+                    <button class="register-tab is-active" type="button" data-register-tab="site-form" role="tab" aria-selected="true">
+                        <span data-i18n="site_form_label">サイト管理</span>
+                    </button>
+                    <button class="register-tab" type="button" data-register-tab="member-form" role="tab" aria-selected="false">
+                        <span data-i18n="member_form_label">メンバー管理</span>
+                    </button>
+                    <button class="register-tab" type="button" data-register-tab="item-manage" role="tab" aria-selected="false">
+                        <span data-i18n="item_manage_label">清掃項目管理</span>
+                    </button>
+                    <button class="register-tab" type="button" data-register-tab="plan-form" role="tab" aria-selected="false">
+                        <span data-i18n="plan_form_label">清掃計画作成</span>
+                    </button>
+                    <button class="register-tab" type="button" data-register-tab="plan-manage" role="tab" aria-selected="false">
+                        <span data-i18n="plan_manage_label">清掃計画管理</span>
+                    </button>
+                </div>
+
+                <div class="register-panels">
+                    <section class="panel register-panel" data-register-panel="site-form" role="tabpanel">
+                        <div class="panel-head">
+                            <div>
+                                <p class="panel-label" data-i18n="site_form_label">サイト管理</p>
+                                <h3 data-i18n="site_form_title">サイトを追加・編集・削除する</h3>
+                            </div>
+                        </div>
+                        <form class="prototype-form" th:action="@{/portal/{cid}/sites(cid=${contractorId})}" method="post">
+                            <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                            <label>
+                                <span data-i18n="site_name_label">サイト名</span>
+                                <input type="text" name="siteName" placeholder="例：本社 B サイト" required>
+                            </label>
+                            <button type="submit" data-i18n="site_save">登録する</button>
+                        </form>
+                        <div class="manage-list">
+                            <div class="manage-row" th:if="${siteRows.isEmpty()}">
+                                <p class="panel-note">まだサイトがありません。</p>
+                            </div>
+                            <div class="manage-row" th:each="site : ${siteRows}">
+                                <div class="row-actions">
+                                    <form class="prototype-form inline-form" th:action="@{/portal/{cid}/sites/{sid}/update(cid=${contractorId},sid=${site.id})}" method="post">
+                                        <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                        <input type="text" name="siteName" th:value="${site.name}" placeholder="サイト名">
+                                        <button class="tiny-action-button" type="submit" data-i18n="update_button">更新</button>
+                                    </form>
+                                    <form class="inline-delete" th:action="@{/portal/{cid}/sites/{sid}/delete(cid=${contractorId},sid=${site.id})}" method="post">
+                                        <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                        <button class="tiny-action-button danger" type="submit" data-i18n="delete_button">削除</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="panel register-panel" data-register-panel="member-form" role="tabpanel" hidden>
+                        <div class="panel-head">
+                            <div>
+                                <p class="panel-label" data-i18n="member_form_label">メンバー管理</p>
+                                <h3 data-i18n="member_form_title">メンバーを追加・編集・削除する</h3>
+                            </div>
+                        </div>
+                        <form class="prototype-form" th:action="@{/portal/{cid}/site/{sid}/members(cid=${contractorId},sid=${siteId})}" method="post">
+                            <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                            <label>
+                                <span data-i18n="member_name_label">メンバー名</span>
+                                <input type="text" name="memberName" placeholder="例：佐藤" required>
+                            </label>
+                            <button type="submit" data-i18n="member_save">登録する</button>
+                        </form>
+                        <div class="manage-list">
+                            <div class="manage-row" th:if="${memberRows.isEmpty()}">
+                                <p class="panel-note">まだメンバーがありません。</p>
+                            </div>
+                            <div class="manage-row" th:each="member : ${memberRows}">
+                                <div class="row-actions">
+                                    <form class="prototype-form inline-form" th:action="@{/portal/{cid}/site/{sid}/members/{mid}/update(cid=${contractorId},sid=${siteId},mid=${member.id})}" method="post">
+                                        <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                        <input type="text" name="memberName" th:value="${member.name}">
+                                        <button class="tiny-action-button" type="submit" data-i18n="update_button">更新</button>
+                                    </form>
+                                    <form class="inline-delete" th:action="@{/portal/{cid}/site/{sid}/members/{mid}/delete(cid=${contractorId},sid=${siteId},mid=${member.id})}" method="post">
+                                        <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                        <button class="tiny-action-button danger" type="submit" data-i18n="delete_button">削除</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="panel register-panel" data-register-panel="plan-form" role="tabpanel" hidden>
+                        <div class="panel-head">
+                            <div>
+                                <p class="panel-label" data-i18n="plan_form_label">清掃計画作成</p>
+                                <h3 data-i18n="plan_form_title">週単位か月単位を選ぶ</h3>
+                            </div>
+                        </div>
+                        <form class="prototype-form" th:action="@{/portal/{cid}/site/{sid}/plans(cid=${contractorId},sid=${siteId})}" method="post">
+                            <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                            <label>
+                                <span data-i18n="plan_period_label">計画周期</span>
+                                <select name="periodType" required>
+                                    <option value="WEEKLY" data-i18n="plan_weekly">週単位</option>
+                                    <option value="MONTHLY" data-i18n="plan_monthly">月単位</option>
+                                    <option value="YEARLY" data-i18n="calendar_yearly_label">年単位</option>
+                                    <option value="OTHER" data-i18n="plan_other">その他</option>
+                                </select>
+                            </label>
+                            <p class="panel-note" data-i18n="plan_note">担当者は清掃項目ごとに設定します。開始日は登録日を使います。</p>
+                            <button type="submit" data-i18n="plan_save">登録する</button>
+                        </form>
+                    </section>
+
+                    <section class="panel register-panel" data-register-panel="item-manage" role="tabpanel" hidden>
+                        <div class="panel-head">
+                            <div>
+                                <p class="panel-label" data-i18n="item_manage_label">清掃項目管理</p>
+                                <h3 data-i18n="item_manage_title">項目を追加・更新・削除する</h3>
+                            </div>
+                        </div>
+                        <form class="item-add-form" th:action="@{/portal/{cid}/site/{sid}/items(cid=${contractorId},sid=${siteId})}" method="post">
+                            <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                            <input type="text" name="itemName" placeholder="項目名" required>
+                            <select name="cycle" required>
+                                <option value="毎日"  data-i18n="cycle_daily">毎日</option>
+                                <option value="毎週"  data-i18n="cycle_weekly">毎週</option>
+                                <option value="週2回" data-i18n="cycle_weekly_twice">週2回</option>
+                                <option value="週3回" data-i18n="cycle_weekly_three">週3回</option>
+                                <option value="毎月"  data-i18n="cycle_monthly">毎月</option>
+                                <option value="月2回" data-i18n="cycle_monthly_twice">月2回</option>
+                                <option value="月3回" data-i18n="cycle_monthly_three">月3回</option>
+                                <option value="毎年"  data-i18n="cycle_yearly">毎年</option>
+                                <option value="年2回" data-i18n="cycle_yearly_twice">年2回</option>
+                                <option value="年3回" data-i18n="cycle_yearly_three">年3回</option>
+                                <option value="年4回" data-i18n="cycle_yearly_four">年4回</option>
+                                <option value="随時"  data-i18n="cycle_as_needed">随時</option>
+                                <option value="臨時"  data-i18n="cycle_temporary">臨時</option>
+                            </select>
+                            <input type="text" name="comment" placeholder="コメント（任意）">
+                            <button type="submit" data-i18n="item_save">登録する</button>
+                        </form>
+                        <div class="manage-list">
+                            <div class="manage-row" th:if="${itemRows.isEmpty()}">
+                                <p class="panel-note">まだ清掃項目がありません。</p>
+                            </div>
+                            <form class="item-row" th:each="item : ${itemRows}"
+                                  th:action="@{/portal/{cid}/site/{sid}/items/{iid}/update(cid=${contractorId},sid=${siteId},iid=${item.id})}" method="post">
+                                <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                <input class="item-row-input item-row-name" type="text" name="itemName" th:value="${item.name}" placeholder="項目名" required>
+                                <select class="item-row-select" name="cycle">
+                                    <option value="毎日"  th:selected="${item.cycle == '毎日'}"  data-i18n="cycle_daily">毎日</option>
+                                    <option value="毎週"  th:selected="${item.cycle == '毎週'}"  data-i18n="cycle_weekly">毎週</option>
+                                    <option value="週2回" th:selected="${item.cycle == '週2回'}" data-i18n="cycle_weekly_twice">週2回</option>
+                                    <option value="週3回" th:selected="${item.cycle == '週3回'}" data-i18n="cycle_weekly_three">週3回</option>
+                                    <option value="毎月"  th:selected="${item.cycle == '毎月'}"  data-i18n="cycle_monthly">毎月</option>
+                                    <option value="月2回" th:selected="${item.cycle == '月2回'}" data-i18n="cycle_monthly_twice">月2回</option>
+                                    <option value="月3回" th:selected="${item.cycle == '月3回'}" data-i18n="cycle_monthly_three">月3回</option>
+                                    <option value="毎年"  th:selected="${item.cycle == '毎年'}"  data-i18n="cycle_yearly">毎年</option>
+                                    <option value="年2回" th:selected="${item.cycle == '年2回'}" data-i18n="cycle_yearly_twice">年2回</option>
+                                    <option value="年3回" th:selected="${item.cycle == '年3回'}" data-i18n="cycle_yearly_three">年3回</option>
+                                    <option value="年4回" th:selected="${item.cycle == '年4回'}" data-i18n="cycle_yearly_four">年4回</option>
+                                    <option value="随時"  th:selected="${item.cycle == '随時'}"  data-i18n="cycle_as_needed">随時</option>
+                                    <option value="臨時"  th:selected="${item.cycle == '臨時'}"  data-i18n="cycle_temporary">臨時</option>
+                                </select>
+                                <input class="item-row-input item-row-comment" type="text" name="comment" th:value="${item.comment}" placeholder="コメント">
+                                <div class="item-row-actions">
+                                    <button class="tiny-action-button" type="submit" data-i18n="update_button">更新</button>
+                                    <button class="tiny-action-button danger" type="submit"
+                                            th:formaction="@{/portal/{cid}/site/{sid}/items/{iid}/delete(cid=${contractorId},sid=${siteId},iid=${item.id})}"
+                                            data-i18n="delete_button">削除</button>
+                                </div>
+                            </form>
+                        </div>
+                    </section>
+
+                    <section class="panel register-panel" data-register-panel="plan-manage" role="tabpanel" hidden>
+                        <div class="panel-head">
+                            <div>
+                                <p class="panel-label" data-i18n="plan_manage_label">清掃計画管理</p>
+                                <h3 data-i18n="plan_manage_title">週・月・年のカレンダーで決定事項を表示する</h3>
+                            </div>
+                            <div class="panel-actions">
+                                <div class="view-toggle" data-view-toggle="plan-manage">
+                                    <button class="view-toggle-btn is-active" type="button" data-view-target="plan-manage" data-view="single">このサイト</button>
+                                    <button class="view-toggle-btn" type="button" data-view-target="plan-manage" data-view="all">全サイト</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ── このサイト ───────────────────────────── -->
+                        <div data-view-panel="plan-manage-single">
+                        <div class="calendar-section-list">
+                            <article class="calendar-section" th:each="section : ${planCalendarSections}" data-calendar-filter-scope>
+                                <div class="calendar-section-head">
+                                    <div>
+                                        <p class="panel-label" th:attr="data-i18n=${section.labelKey}">週単位</p>
+                                        <h4 th:attr="data-i18n=${section.noteKey}">開始日を起点に、決定事項をカレンダーで表示します。</h4>
+                                    </div>
+                                    <div class="site-filter-wrap">
+                                        <span class="badge warning" th:text="${section.cards.size()}">0</span>
+                                        <div class="filter-toggle">
+                                            <button class="filter-toggle-btn" type="button" data-calendar-filter-btn="done" data-i18n="calendar_filter_done">実施済み</button>
+                                            <button class="filter-toggle-btn" type="button" data-calendar-filter-btn="pending" data-i18n="calendar_filter_pending">未実施</button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <p class="calendar-empty"
+                                   th:if="${section.cards.isEmpty()}"
+                                   th:attr="data-i18n=${section.emptyKey}">まだ清掃計画がありません。</p>
+
+                                <div class="calendar-stack" th:unless="${section.cards.isEmpty()}">
+                                    <article class="calendar-card" th:each="card : ${section.cards}">
+                                        <div class="calendar-card-head">
+                                            <div>
+                                                <strong th:text="${card.periodLabel}"
+                                                        th:attr="data-i18n=${card.periodType == 'WEEKLY' ? 'calendar_weekly_label' : (card.periodType == 'MONTHLY' ? 'calendar_monthly_label' : 'calendar_yearly_label')}">週単位</strong>
+                                                <p th:text="${card.rangeLabel}">2026/06/15 - 2026/06/21</p>
+                                            </div>
+                                            <span class="badge" th:text="${#temporals.format(card.startDate, 'yy/MM/dd')}">26/06/15</span>
+                                        </div>
+
+                                        <div class="calendar-grid" th:classappend="${card.gridClass}">
+                                             <div class="calendar-cell"
+                                                 th:each="cell : ${card.cells}"
+                                                 th:classappend="${cell.blank} ? ' is-blank' : ((${cell.start} ? ' is-start' : '') + (${cell.sunday} ? ' is-sunday' : ''))">
+                                                <span th:text="${cell.primary}">15</span>
+                                                <small th:text="${cell.secondary}" th:attr="data-i18n=${cell.secondaryKey}">月</small>
+                                                <em th:if="${cell.start}" data-i18n="calendar_decision">決定</em>
+                                                <ul class="cell-items" th:if="${!cell.cellItems.isEmpty()}">
+                                                    <li th:each="ci : ${cell.cellItems}"
+                                                        th:classappend="${ci.done} ? ' done'"
+                                                        th:attr="data-completion=${ci.done ? 'done' : 'pending'}"
+                                                        th:text="${ci.name}">窓清掃</li>
+                                                </ul>
+                                            </div>
+                                        </div>
+
+                                        <div class="calendar-actions">
+                                            <div class="row-actions">
+                                                <form class="prototype-form inline-form inline-form-wide" th:action="@{/portal/{cid}/site/{sid}/plans/{pid}/update(cid=${contractorId},sid=${siteId},pid=${card.id})}" method="post">
+                                                    <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                                    <select name="periodType">
+                                                        <option value="WEEKLY" th:selected="${card.periodType == 'WEEKLY'}" data-i18n="plan_weekly">週単位</option>
+                                                        <option value="MONTHLY" th:selected="${card.periodType == 'MONTHLY'}" data-i18n="plan_monthly">月単位</option>
+                                                        <option value="YEARLY" th:selected="${card.periodType == 'YEARLY'}" data-i18n="calendar_yearly_label">年単位</option>
+                                                        <option value="OTHER" th:selected="${card.periodType == 'OTHER'}" data-i18n="plan_other">その他</option>
+                                                    </select>
+                                                    <input type="date" name="startDate" th:value="${#temporals.format(card.startDate, 'yyyy-MM-dd')}">
+                                                    <button class="tiny-action-button" type="submit" data-i18n="update_button">更新</button>
+                                                </form>
+                                                <form class="inline-delete" th:action="@{/portal/{cid}/site/{sid}/plans/{pid}/delete(cid=${contractorId},sid=${siteId},pid=${card.id})}" method="post">
+                                                    <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                                    <button class="tiny-action-button danger" type="submit" data-i18n="delete_button">削除</button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </article>
+                                </div>
+                            </article>
+                        </div>
+
+                        <!-- ─ 当番表（現サイト）─ -->
+                        <div class="schedule-block-group" style="margin-top:24px">
+                            <div class="schedule-group-head">
+                                <p class="panel-label" data-i18n="schedule_current_site">当番表 — 現サイト</p>
+                                <strong th:text="${siteName}">本社 A サイト</strong>
+                            </div>
+
+                            <p class="panel-note" th:if="${siteScheduleSections.isEmpty()}">
+                                清掃計画を登録すると当番表が表示されます。
+                            </p>
+
+                            <div class="schedule-block" th:each="sec : ${siteScheduleSections}">
+                                <div class="schedule-block-head">
+                                    <span class="badge" th:text="${sec.periodLabel}"
+                                          th:attr="data-i18n=${sec.periodType == 'WEEKLY' ? 'plan_weekly' : (sec.periodType == 'MONTHLY' ? 'plan_monthly' : 'calendar_yearly_label')}">週単位</span>
+                                    <span class="panel-note">開始日 <span th:text="${#temporals.format(sec.startDate,'yy/MM/dd')}">26/06/15</span></span>
+                                </div>
+                                <p class="panel-note" th:if="${sec.items.isEmpty()}">清掃項目がありません。</p>
+                                <div class="table-wrap" th:unless="${sec.items.isEmpty()}">
+                                    <table>
+                                        <thead>
+                                            <tr>
+                                                <th data-i18n="table_item">項目名</th>
+                                                <th data-i18n="item_cycle_label">頻度</th>
+                                                <th data-i18n="table_assignee">担当者</th>
+                                                <th data-i18n="table_comment">コメント</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr th:each="item : ${sec.items}">
+                                                <td th:text="${item.name}">窓ガラス清掃</td>
+                                                <td><span class="freq-badge" th:attr="data-freq=${item.cycle}" th:text="${item.cycle}">毎週</span></td>
+                                                <td th:text="${item.assigneeName}">佐藤</td>
+                                                <td th:text="${item.comment}"></td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                        </div><!-- /data-view-panel="plan-manage-single" -->
+
+                        <!-- ── 全サイト ──────────────────────────────── -->
+                        <div data-view-panel="plan-manage-all" hidden>
+                        <div class="schedule-block-group">
+                            <div class="schedule-group-head">
+                                <p class="panel-label" data-i18n="plan_manage_all_label">全サイト</p>
+                                <strong data-i18n="plan_manage_all_title">サイトごとの清掃計画を一覧とカレンダーで確認する</strong>
+                            </div>
+                            <p class="panel-note" data-i18n="plan_manage_all_note">
+                                サイトごとの項目一覧と、実施済みが分かるカレンダーをまとめて表示します。
+                            </p>
+
+                            <p class="panel-note" th:if="${allSiteViews.isEmpty()}" data-i18n="plan_manage_all_empty">
+                                サイトがありません。
+                            </p>
+
+                            <article class="all-site-group" th:each="siteView : ${allSiteViews}">
+                                <div class="all-site-group-head">
+                                    <div>
+                                        <p class="panel-label" data-i18n="site_list_label">対象サイト</p>
+                                        <strong th:text="${siteView.siteName}">本社 A サイト</strong>
+                                        <p class="panel-note">
+                                            <span data-i18n="plan_manage_all_plan_label">計画周期</span>
+                                            <span th:text="${siteView.planLabel}">週単位</span>
+                                        </p>
+                                    </div>
+                                    <div class="site-filter-wrap">
+                                        <span class="badge" th:text="${siteView.items.size()}">0</span>
+                                    </div>
+                                </div>
+
+                                <div class="table-wrap">
+                                    <table>
+                                        <thead>
+                                            <tr>
+                                                <th data-i18n="table_item">項目名</th>
+                                                <th data-i18n="item_cycle_label">頻度</th>
+                                                <th data-i18n="table_assignee">担当者</th>
+                                                <th data-i18n="table_comment">コメント</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr th:if="${siteView.items.isEmpty()}">
+                                                <td colspan="4" class="empty-state" data-i18n="plan_manage_all_no_items">清掃項目がありません。</td>
+                                            </tr>
+                                            <tr th:each="row : ${siteView.items}">
+                                                <td th:text="${row.name}">窓ガラス清掃</td>
+                                                <td><span class="freq-badge" th:attr="data-freq=${row.cycle}" th:text="${row.cycle}">毎週</span></td>
+                                                <td th:text="${row.assigneeName}">佐藤</td>
+                                                <td th:text="${row.comment}"></td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <div class="calendar-section-list">
+                                    <article class="calendar-section" th:each="section : ${siteView.calendarSections}" data-calendar-filter-scope>
+                                        <div class="calendar-section-head">
+                                            <div>
+                                                <p class="panel-label" th:attr="data-i18n=${section.labelKey}">週単位</p>
+                                                <h4 th:attr="data-i18n=${section.noteKey}">開始日を起点に、決定事項をカレンダーで表示します。</h4>
+                                            </div>
+                                            <div class="site-filter-wrap">
+                                                <span class="badge warning" th:text="${section.cards.size()}">0</span>
+                                                <div class="filter-toggle">
+                                                    <button class="filter-toggle-btn" type="button" data-calendar-filter-btn="done" data-i18n="calendar_filter_done">実施済み</button>
+                                                    <button class="filter-toggle-btn" type="button" data-calendar-filter-btn="pending" data-i18n="calendar_filter_pending">未実施</button>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <p class="calendar-empty"
+                                           th:if="${section.cards.isEmpty()}"
+                                           th:attr="data-i18n=${section.emptyKey}">まだ清掃計画がありません。</p>
+
+                                        <div class="calendar-stack" th:unless="${section.cards.isEmpty()}">
+                                            <article class="calendar-card" th:each="card : ${section.cards}">
+                                                <div class="calendar-card-head">
+                                                    <div>
+                                                        <strong th:text="${card.periodLabel}"
+                                                                th:attr="data-i18n=${card.periodType == 'WEEKLY' ? 'calendar_weekly_label' : (card.periodType == 'MONTHLY' ? 'calendar_monthly_label' : 'calendar_yearly_label')}">週単位</strong>
+                                                        <p th:text="${card.rangeLabel}">2026/06/15 - 2026/06/21</p>
+                                                    </div>
+                                                    <span class="badge" th:text="${#temporals.format(card.startDate, 'yy/MM/dd')}">26/06/15</span>
+                                                </div>
+
+                                                <div class="calendar-grid" th:classappend="${card.gridClass}">
+                                                    <div class="calendar-cell"
+                                                         th:each="cell : ${card.cells}"
+                                                         th:classappend="${cell.blank} ? ' is-blank' : ((${cell.start} ? ' is-start' : '') + (${cell.sunday} ? ' is-sunday' : ''))">
+                                                        <span th:text="${cell.primary}">15</span>
+                                                        <small th:text="${cell.secondary}" th:attr="data-i18n=${cell.secondaryKey}">月</small>
+                                                        <em th:if="${cell.start}" data-i18n="calendar_decision">決定</em>
+                                                        <ul class="cell-items" th:if="${!cell.cellItems.isEmpty()}">
+                                                            <li th:each="ci : ${cell.cellItems}"
+                                                                th:classappend="${ci.done} ? ' done'"
+                                                                th:attr="data-completion=${ci.done ? 'done' : 'pending'}"
+                                                                th:text="${ci.name}">窓清掃</li>
+                                                        </ul>
+                                                    </div>
+                                                </div>
+                                            </article>
+                                        </div>
+                                    </article>
+                                </div>
+                            </article>
+                        </div>
+                        </div><!-- /data-view-panel="plan-manage-all" -->
+
+                    </section>
+                </div>
+            </div>
+        </div>
+
+    </main>
+</div>
+<script th:src="@{/js/theme-toggle.js}" defer></script>
+<script th:src="@{/js/locale-toggle.js}" defer></script>
+<script th:src="@{/js/tab-nav.js}" defer></script>
+<script th:src="@{/js/register-tabs.js}" defer></script>
+</body>
+</html>
